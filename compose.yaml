@@ -1,0 +1,23 @@
+# The demo: two made-up clinics with four weeks of open times.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_DB: booking
+      POSTGRES_PASSWORD: only-for-the-demo
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U booking"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DATABASE_URL: jdbc:postgresql://db:5432/booking
+      DATABASE_USER: booking
+      DATABASE_PASSWORD: only-for-the-demo
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
