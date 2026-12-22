@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 class BookingService {
 
     private static final String APPOINTMENT = """
-            SELECT a.id AS appointment_id, a.call_id, a.patient_name, a.phone, s.id, s.reason, s.starts_at, s.minutes
+            SELECT a.id AS appointment_id, a.call_id, a.patient_name, a.phone, s.id, s.clinic, s.reason, s.starts_at, s.minutes
             FROM appointments a JOIN slots s ON s.id = a.slot_id
             WHERE a.status = 'booked' AND s.clinic = :clinic
             """;
@@ -46,7 +46,7 @@ class BookingService {
     List<Slot> openSlots(String clinic, String reason, Instant from, Instant to, int limit) {
         Instant now = clock.instant();
         return db.sql("""
-                        SELECT s.id, s.reason, s.starts_at, s.minutes FROM slots s
+                        SELECT s.id, s.clinic, s.reason, s.starts_at, s.minutes FROM slots s
                         WHERE s.clinic = :clinic AND s.reason = :reason AND s.starts_at >= :from AND s.starts_at < :to
                           AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND a.status = 'booked')
                           AND NOT EXISTS (SELECT 1 FROM holds h WHERE h.slot_id = s.id AND h.expires_at > :now)
@@ -93,7 +93,7 @@ class BookingService {
                 .param("slot", slotId).param("call", callId).param("name", patientName).param("phone", phone)
                 .query(UUID.class).single();
         db.sql("DELETE FROM holds WHERE slot_id = :slot OR call_id = :call").param("slot", slotId).param("call", callId).update();
-        record(id, "booked", slotId, callId);
+        addEvent(id, "booked", slotId, callId);
         return new Booking(new Appointment(id, slot, callId, patientName, phone), true);
     }
 
@@ -116,7 +116,7 @@ class BookingService {
         requireFree(slot, callId);
         db.sql("UPDATE appointments SET slot_id = :slot WHERE id = :id").param("slot", newSlotId).param("id", id).update();
         db.sql("DELETE FROM holds WHERE slot_id = :slot").param("slot", newSlotId).update();
-        record(id, "moved", newSlotId, callId);
+        addEvent(id, "moved", newSlotId, callId);
         return new Appointment(id, slot, a.callId(), a.patientName(), a.phone());
     }
 
@@ -124,11 +124,11 @@ class BookingService {
     void cancel(String clinic, UUID id, String callId) {
         Appointment a = lockAppointment(clinic, id);
         db.sql("UPDATE appointments SET status = 'cancelled' WHERE id = :id").param("id", id).update();
-        record(id, "cancelled", a.slot().id(), callId);
+        addEvent(id, "cancelled", a.slot().id(), callId);
     }
 
     private Slot lock(String clinic, long slotId) {
-        return db.sql("SELECT id, reason, starts_at, minutes FROM slots WHERE id = :id AND clinic = :clinic FOR UPDATE")
+        return db.sql("SELECT id, clinic, reason, starts_at, minutes FROM slots WHERE id = :id AND clinic = :clinic FOR UPDATE")
                 .param("id", slotId).param("clinic", clinic)
                 .query(BookingService::slot).optional().orElseThrow(BookingException::noSuchSlot);
     }
@@ -153,14 +153,14 @@ class BookingService {
         }
     }
 
-    private void record(UUID appointment, String what, long slotId, String callId) {
+    private void addEvent(UUID appointment, String what, long slotId, String callId) {
         db.sql("INSERT INTO appointment_events (appointment_id, at, what, slot_id, call_id) VALUES (:id, :at, :what, :slot, :call)")
                 .param("id", appointment).param("at", utc(clock.instant())).param("what", what)
                 .param("slot", slotId).param("call", callId).update();
     }
 
     private static Slot slot(ResultSet rs, int row) throws SQLException {
-        return new Slot(rs.getLong("id"), rs.getString("reason"),
+        return new Slot(rs.getLong("id"), rs.getString("clinic"), rs.getString("reason"),
                 rs.getObject("starts_at", OffsetDateTime.class).toInstant(), rs.getInt("minutes"));
     }
 

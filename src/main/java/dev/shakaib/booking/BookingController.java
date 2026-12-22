@@ -77,25 +77,25 @@ class BookingController {
     HoldAnswer hold(@PathVariable String clinic, @Valid @RequestBody SlotRequest request) {
         Hold hold = service.hold(clinic, request.slotId(), request.callId());
         return new HoldAnswer(hold.slot().id(), hold.expiresAt().atZone(zone(clinic)).toOffsetDateTime(),
-                "I can offer " + spoken(clinic, hold.slot()) + ". Shall I book it?");
+                "I can offer " + spoken(hold.slot()) + ". Shall I book it?");
     }
 
     @PostMapping("/appointments")
     ResponseEntity<AppointmentAnswer> book(@PathVariable String clinic, @Valid @RequestBody BookRequest request) {
         Booking booking = service.book(clinic, request.slotId(), request.callId(), request.patientName().strip(), request.phone());
         return ResponseEntity.status(booking.isNew() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(answer(clinic, booking.appointment(), "You're booked for "));
+                .body(answer(booking.appointment(), "You're booked for "));
     }
 
     /** A POST, because a phone number in a URL would end up in access logs. */
     @PostMapping("/appointments/search")
     List<AppointmentAnswer> search(@PathVariable String clinic, @Valid @RequestBody SearchRequest request) {
-        return service.upcoming(clinic, request.phone()).stream().map(a -> answer(clinic, a, "You have an appointment on ")).toList();
+        return service.upcoming(clinic, request.phone()).stream().map(a -> answer(a, "You have an appointment on ")).toList();
     }
 
     @PostMapping("/appointments/{id}/move")
     AppointmentAnswer move(@PathVariable String clinic, @PathVariable UUID id, @Valid @RequestBody SlotRequest request) {
-        return answer(clinic, service.move(clinic, id, request.slotId(), request.callId()), "I've moved it to ");
+        return answer(service.move(clinic, id, request.slotId(), request.callId()), "I've moved it to ");
     }
 
     @PostMapping("/appointments/{id}/cancel")
@@ -106,25 +106,29 @@ class BookingController {
 
     /** Sends the next free times along, which saves the agent a second request while the caller waits. */
     @ExceptionHandler
-    ResponseEntity<ProblemDetail> taken(SlotTaken e, @PathVariable String clinic) {
+    ResponseEntity<ProblemDetail> taken(SlotTaken e) {
         ProblemDetail problem = Errors.problem(e);
-        problem.setProperty("alternatives", open(clinic, e.slot.reason(), e.slot.startsAt(), 3));
+        problem.setProperty("alternatives", open(e.slot.clinic(), e.slot.reason(), e.slot.startsAt(), 3));
         return ResponseEntity.status(e.status).body(problem);
     }
 
     private List<SlotAnswer> open(String clinic, String reason, Instant from, int limit) {
         return service.openSlots(clinic, reason, from, from.plus(Duration.ofDays(28)), limit).stream()
-                .map(s -> new SlotAnswer(s.id(), s.startsAt().atZone(zone(clinic)).toOffsetDateTime(), s.minutes(), spoken(clinic, s)))
+                .map(s -> new SlotAnswer(s.id(), local(s), s.minutes(), spoken(s)))
                 .toList();
     }
 
-    private AppointmentAnswer answer(String clinic, Appointment a, String intro) {
-        return new AppointmentAnswer(a.id(), a.slot().startsAt().atZone(zone(clinic)).toOffsetDateTime(), a.slot().reason(),
-                intro + spoken(clinic, a.slot()) + ".");
+    private AppointmentAnswer answer(Appointment a, String intro) {
+        return new AppointmentAnswer(a.id(), local(a.slot()), a.slot().reason(),
+                intro + spoken(a.slot()) + ".");
     }
 
-    private String spoken(String clinic, Slot slot) {
-        return SPOKEN.format(slot.startsAt().atZone(zone(clinic)));
+    private String spoken(Slot slot) {
+        return SPOKEN.format(local(slot));
+    }
+
+    private OffsetDateTime local(Slot slot) {
+        return slot.startsAt().atZone(zone(slot.clinic())).toOffsetDateTime();
     }
 
     private ZoneId zone(String clinic) {

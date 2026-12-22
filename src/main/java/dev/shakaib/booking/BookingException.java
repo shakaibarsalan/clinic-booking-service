@@ -25,7 +25,7 @@ class BookingException extends RuntimeException {
     /** Carries the slot, so that the answer can offer the next free ones. */
     static class SlotTaken extends BookingException {
 
-        final transient Slot slot;
+        final Slot slot;
 
         SlotTaken(Slot slot) {
             super(HttpStatus.CONFLICT, "slot is taken", "I'm sorry, that time was just taken.");
