@@ -29,7 +29,7 @@ The script (it needs curl and jq) plays the requests of a few calls:
 - The line was slow, so the same request arrives again
   You're booked for Wednesday, December 23 at 9:00 AM.
   (same appointment, not a second one)
-- The next day Dana calls again and wants to move it
+- Later Dana calls again and wants to move it
   You have an appointment on Wednesday, December 23 at 9:00 AM.
 - It moves
   I've moved it to Wednesday, December 23 at 9:30 AM.

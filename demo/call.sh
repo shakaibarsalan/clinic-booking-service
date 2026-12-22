@@ -19,5 +19,5 @@ ask "Call 1 says yes" /appointments "$book"
 first=$(jq -r .appointmentId /tmp/answer.json)
 ask "The line was slow, so the same request arrives again" /appointments "$book"
 [ "$first" = "$(jq -r .appointmentId /tmp/answer.json)" ] && echo "  (same appointment, not a second one)"
-ask "The next day Dana calls again and wants to move it" /appointments/search '{"phone": "+12125550123"}'
+ask "Later Dana calls again and wants to move it" /appointments/search '{"phone": "+12125550123"}'
 ask "It moves" "/appointments/$first/move" "{\"slotId\": $other, \"callId\": \"call-3\"}"
