@@ -1,0 +1,9 @@
+# Two made-up clinics with made-up times. Their key is "demo-key".
+spring:
+  flyway:
+    locations: classpath:db/migration, classpath:db/demo
+
+booking:
+  clinics:
+    downtown: { zone: America/New_York, key-sha256: c48a01f49fd0f2cc404bc3cbbc80e91457a3d41bb429a695243de4c61794155c }
+    lakeside: { zone: America/Chicago, key-sha256: c48a01f49fd0f2cc404bc3cbbc80e91457a3d41bb429a695243de4c61794155c }

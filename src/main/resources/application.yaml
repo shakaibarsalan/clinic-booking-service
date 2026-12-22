@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/booking}
+    username: ${DATABASE_USER:booking}
+    password: ${DATABASE_PASSWORD:}
+  threads:
+    virtual:
+      enabled: true
+
+booking:
+  hold-for: 3m # long enough to read the time back to the caller and hear a yes
+  clinics: {} # name: { zone: America/New_York, key-sha256: ... }
