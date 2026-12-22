@@ -120,10 +120,11 @@ class BookingService {
     }
 
     @Transactional
-    void cancel(String clinic, UUID id, String callId) {
+    Appointment cancel(String clinic, UUID id, String callId) {
         Appointment a = lockAppointment(clinic, id);
         db.sql("UPDATE appointments SET status = 'cancelled' WHERE id = :id").param("id", id).update();
         addEvent(id, "cancelled", a.slot().id(), callId);
+        return a;
     }
 
     private Slot lock(String clinic, long slotId) {

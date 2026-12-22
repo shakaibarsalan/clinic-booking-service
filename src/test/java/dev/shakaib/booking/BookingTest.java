@@ -205,7 +205,7 @@ class BookingTest {
     void aCancelledTimeIsOpenAgain() {
         String mine = id(book(first, "call-1"));
         assertThat(search("+12125550123")).hasSize(1);
-        assertThat(cancel("east", mine).status()).isEqualTo(204);
+        assertThat(cancel("east", mine).body().get("say").asString()).isEqualTo("I've cancelled your appointment on Friday, March 12 at 9:30 AM.");
         assertThat(search("+12125550123")).isEmpty();
         assertThat(cancel("east", mine).status()).isEqualTo(404);
         assertThat(book(first, "call-2").status()).isEqualTo(201);
@@ -246,6 +246,12 @@ class BookingTest {
         post("east", "/appointments", Map.of("slotId", second, "callId", "call-1", "patientName", "Dana Whitfield", "phone", "212-555-0123"));
         post("east", "/appointments", Map.of("slotId", "x", "callId", "call-1", "patientName", "Dana Whitfield", "phone", "+12125550123"));
         search("+12125550123");
+        // Two errors from the database itself: a character it can't store, and a rule that a row breaks.
+        assertThat(post("east", "/appointments", Map.of("slotId", second, "callId", "call-1", "patientName", "Dana Whitfield\0", "phone", "+12125550123")).status()).isEqualTo(500);
+        db.sql("ALTER TABLE appointments ADD CONSTRAINT refuse_all CHECK (false) NOT VALID").update();
+        assertThat(book(second, "call-1").status()).isEqualTo(500);
+        db.sql("ALTER TABLE appointments DROP CONSTRAINT refuse_all").update();
+        assertThat(log.getAll()).contains("refuse_all");
         assertThat(log.getAll()).isNotEmpty().doesNotContain("Whitfield", "5550123", "555-0123");
     }
 

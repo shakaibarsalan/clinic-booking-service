@@ -3,6 +3,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/booking}
     username: ${DATABASE_USER:booking}
     password: ${DATABASE_PASSWORD:}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false # PostgreSQL would quote the row that caused an error, patient included
   threads:
     virtual:
       enabled: true

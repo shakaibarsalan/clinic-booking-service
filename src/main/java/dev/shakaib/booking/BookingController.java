@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** What the phone agent calls while someone is on the line. Every answer has a {@code say} it can read out. */
+/** What the phone agent calls while someone is on the line. {@code say} is a sentence it can read out as it is. */
 @RestController
 @RequestMapping("/clinics/{clinic}")
 class BookingController {
@@ -99,9 +99,8 @@ class BookingController {
     }
 
     @PostMapping("/appointments/{id}/cancel")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void cancel(@PathVariable String clinic, @PathVariable UUID id, @Valid @RequestBody CancelRequest request) {
-        service.cancel(clinic, id, request.callId());
+    AppointmentAnswer cancel(@PathVariable String clinic, @PathVariable UUID id, @Valid @RequestBody CancelRequest request) {
+        return answer(service.cancel(clinic, id, request.callId()), "I've cancelled your appointment on ");
     }
 
     /** Sends the next free times along, which saves the agent a second request while the caller waits. */
