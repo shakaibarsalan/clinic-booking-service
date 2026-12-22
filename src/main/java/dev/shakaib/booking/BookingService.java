@@ -44,17 +44,16 @@ class BookingService {
     record Booking(Appointment appointment, boolean isNew) {}
 
     List<Slot> openSlots(String clinic, String reason, Instant from, Instant to, int limit) {
-        Instant now = clock.instant();
         return db.sql("""
                         SELECT s.id, s.clinic, s.reason, s.starts_at, s.minutes FROM slots s
-                        WHERE s.clinic = :clinic AND s.reason = :reason AND s.starts_at >= :from AND s.starts_at < :to
+                        WHERE s.clinic = :clinic AND s.reason = :reason AND s.starts_at >= :from AND s.starts_at < :to AND s.starts_at > :now
                           AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND a.status = 'booked')
                           AND NOT EXISTS (SELECT 1 FROM holds h WHERE h.slot_id = s.id AND h.expires_at > :now)
                         ORDER BY s.starts_at LIMIT :limit
                         """)
                 .param("clinic", clinic).param("reason", reason)
-                .param("from", utc(from.isAfter(now) ? from : now)).param("to", utc(to))
-                .param("now", utc(now)).param("limit", limit)
+                .param("from", utc(from)).param("to", utc(to))
+                .param("now", utc(clock.instant())).param("limit", limit)
                 .query(BookingService::slot).list();
     }
 
