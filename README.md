@@ -68,9 +68,9 @@ Errors use the standard problem format (RFC 9457). Those the patient should hear
 
 ## Tests
 
-`mvn verify` runs 14 tests over HTTP against a real PostgreSQL, the four about simultaneous requests five times each. You need Java 25, Maven and Docker.
+`mvn verify` runs 16 tests against a real PostgreSQL, nearly everything over HTTP. Four of them fire many requests at once and repeat five times. Two others hold a transaction open until the next request is waiting, because firing many at once can miss a missing lock by luck. It did, once, while I was building this. You need Java 25, Maven and Docker.
 
-A concurrency test that always passes is worth nothing, so another job takes out one safeguard at a time (the lock, the fixed order, the check for repeated requests) and fails if the tests don't notice.
+Another job takes out one safeguard at a time (the lock, the fixed order, the check for repeated requests) and fails if the tests don't notice.
 
 ## What is missing for real use
 
