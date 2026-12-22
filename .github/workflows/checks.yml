@@ -13,6 +13,38 @@ jobs:
         with: { distribution: temurin, java-version: 25, cache: maven }
       - run: mvn -B -ntp verify
 
+  # Takes a safeguard out and expects the tests to notice.
+  tests-can-fail:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { without: "locking the slot", remove: " FOR UPDATE\"", keep: "\"" }
+          - { without: "locking in a fixed order", remove: ".distinct().sorted()", keep: ".distinct()" }
+          - { without: "recognising a repeated request", remove: "if (before.isPresent())", keep: "if (false)" }
+    name: tests fail without ${{ matrix.without }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - name: Remove it
+        env: { REMOVE: "${{ matrix.remove }}", KEEP: "${{ matrix.keep }}" }
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          file = pathlib.Path("src/main/java/dev/shakaib/booking/BookingService.java")
+          code = file.read_text()
+          assert os.environ["REMOVE"] in code
+          file.write_text(code.replace(os.environ["REMOVE"], os.environ["KEEP"]))
+          PY
+          git diff
+      - run: mvn -B -ntp -q test-compile
+      - name: The tests must fail
+        run: |
+          if mvn -B -ntp surefire:test > out.txt; then echo "nobody noticed"; exit 1; fi
+          grep -E "ERROR.*(BookingTest\.|Tests run)" out.txt
+
   demo:
     runs-on: ubuntu-24.04
     steps:
