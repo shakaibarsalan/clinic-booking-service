@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { without: "locking the slot", remove: " FOR UPDATE\"", keep: "\"" }
-          - { without: "locking in a fixed order", remove: ".distinct().sorted()", keep: ".distinct()" }
-          - { without: "recognising a repeated request", remove: "if (before.isPresent())", keep: "if (false)" }
+          - { without: "locking the slot", remove: " FOR UPDATE\"", keep: "\"", noticed-by: whenFiftyCallersWantTheSameTimeOneGetsIt }
+          - { without: "locking in a fixed order", remove: ".distinct().sorted()", keep: ".distinct()", noticed-by: callersWhoWantEachOthersTimesDoNotBlockEachOther }
+          - { without: "recognising a repeated request", remove: "if (before.isPresent())", keep: "if (false)", noticed-by: theSameRequestSentAgainGivesTheSameAppointment }
     name: tests fail without ${{ matrix.without }}
     steps:
       - uses: actions/checkout@v7
@@ -43,7 +43,7 @@ jobs:
       - name: The tests must fail
         run: |
           if mvn -B -ntp surefire:test > out.txt; then echo "nobody noticed"; exit 1; fi
-          grep -E "ERROR.*(BookingTest\.|Tests run)" out.txt
+          grep -E "ERROR.*${{ matrix.noticed-by }}" out.txt
 
   demo:
     runs-on: ubuntu-24.04
