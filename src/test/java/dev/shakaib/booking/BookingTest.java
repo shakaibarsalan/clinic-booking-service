@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -101,6 +102,12 @@ class BookingTest {
     @Autowired
     TestClock clock;
 
+    @Autowired
+    BookingService service;
+
+    @Autowired
+    TransactionTemplate transaction;
+
     private final HttpClient http = HttpClient.newHttpClient();
     private long first;
     private long second;
@@ -154,6 +161,36 @@ class BookingTest {
         assertThat(replies).extracting(Reply::status).containsOnly(201, 409);
         assertThat(replies).filteredOn(r -> r.status() == 201).hasSize(1);
         assertThat(booked(first)).isEqualTo(1);
+    }
+
+    /** The same as above without relying on luck: the first booking is held open until the second one is waiting. */
+    @Test
+    void theSecondCallerWaitsForTheFirstAndThenHearsThatTheTimeIsGone() throws Exception {
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<Reply> other = transaction.execute(status -> {
+                service.book("east", first, "call-1", "Dana Whitfield", "+12125550123");
+                Future<Reply> waiting = threads.submit(() -> book(first, "call-2"));
+                untilSomeoneWaitsForALock();
+                return waiting;
+            });
+            assertThat(other.get().status()).isEqualTo(409);
+        }
+    }
+
+    /** While a move waits for one slot it must not sit on the other. That is what makes two moves block each other. */
+    @Test
+    void aMoveLocksBothSlotsInAFixedOrder() throws Exception {
+        String mine = id(book(second, "call-1"));
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<Reply> move = transaction.execute(status -> {
+                db.sql("SELECT id FROM slots WHERE id = :id FOR UPDATE").param("id", first).query(Long.class).single();
+                Future<Reply> waiting = threads.submit(() -> move(mine, first, "call-2"));
+                untilSomeoneWaitsForALock();
+                db.sql("SELECT id FROM slots WHERE id = :id FOR UPDATE NOWAIT").param("id", second).query(Long.class).single();
+                return waiting;
+            });
+            assertThat(move.get().status()).isEqualTo(200);
+        }
     }
 
     @RepeatedTest(5)
@@ -256,6 +293,14 @@ class BookingTest {
     }
 
     // Helpers
+
+    private void untilSomeoneWaitsForALock() {
+        Instant giveUp = Instant.now().plusSeconds(10);
+        while (db.sql("SELECT count(*) FROM pg_locks WHERE NOT granted").query(Integer.class).single() == 0) {
+            assertThat(Instant.now()).as("nobody is waiting").isBefore(giveUp);
+            Thread.onSpinWait();
+        }
+    }
 
     private long slot(String clinic, String startsAt) {
         return db.sql("INSERT INTO slots (clinic, reason, starts_at, minutes) VALUES (:clinic, 'checkup', :at, 30) RETURNING id")

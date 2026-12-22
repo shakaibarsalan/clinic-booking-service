@@ -20,8 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { without: "locking the slot", remove: " FOR UPDATE\"", keep: "\"", noticed-by: whenFiftyCallersWantTheSameTimeOneGetsIt }
-          - { without: "locking in a fixed order", remove: ".distinct().sorted()", keep: ".distinct()", noticed-by: callersWhoWantEachOthersTimesDoNotBlockEachOther }
+          - { without: "locking the slot", remove: " FOR UPDATE\"", keep: "\"", noticed-by: theSecondCallerWaitsForTheFirstAndThenHearsThatTheTimeIsGone }
+          - { without: "locking in a fixed order", remove: ".distinct().sorted()", keep: ".distinct()", noticed-by: aMoveLocksBothSlotsInAFixedOrder }
           - { without: "recognising a repeated request", remove: "if (before.isPresent())", keep: "if (false)", noticed-by: theSameRequestSentAgainGivesTheSameAppointment }
     name: tests fail without ${{ matrix.without }}
     steps:
